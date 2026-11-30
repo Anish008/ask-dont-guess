@@ -7,7 +7,7 @@ TODO(verify): Dataset ID, fields, license before real implementation.
 from collections.abc import Iterator
 from pathlib import Path
 
-from adg.core.errors import DatasetError
+from adg.core.errors import DataError
 from adg.core.logging import get_logger
 from adg.data.schema import Example, GoldInterpretation
 
@@ -21,15 +21,16 @@ class AmbigQALoader:
     Source: Hugging Face Hub (TODO(verify): exact dataset_id)
     """
 
-    def __init__(self, dataset_id: str = "sewon/ambig_qa", config: str = "light"):
+    def __init__(self, dataset_id: str = "sewon/ambig_qa", config: str = "full"):
         """Initialize AmbigQA loader.
 
         Args:
-            dataset_id: Hugging Face dataset ID (TODO(verify) before use)
-            config: Dataset config (light/full)
+            dataset_id: Hugging Face dataset ID
+            config: Dataset config (light/full) - full includes all annotations
         """
         self.dataset_id = dataset_id
         self.config = config
+        self._current_split = "validation"
 
         log.info("ambigqa_loader_init", dataset_id=dataset_id, config=config)
 
@@ -48,21 +49,35 @@ class AmbigQALoader:
             Example objects in common schema
 
         Raises:
-            DatasetError: If loading fails
+            DataError: If loading fails
         """
-        # TODO(verify): Actual implementation requires:
-        # 1. Install datasets library
-        # 2. Verify dataset_id exists on HF Hub
-        # 3. Verify field names match spec
-        # 4. Verify license
-        log.warning(
-            "ambigqa_load_not_implemented",
-            message="AmbigQA loader is a placeholder. Real implementation requires dataset verification.",
-        )
-        raise DatasetError(
-            "AmbigQA loader not yet implemented. "
-            "Must verify dataset schema per spec §9.1 before loading."
-        )
+        try:
+            from datasets import load_dataset
+        except ImportError as e:
+            raise DataError("datasets library not installed. Run: pip install datasets") from e
+
+        log.info("ambigqa_load_start", split=split)
+        self._current_split = split
+
+        try:
+            dataset = load_dataset(
+                self.dataset_id,
+                self.config,
+                split=split,
+                cache_dir=str(cache_dir) if cache_dir else None,
+            )
+        except Exception as e:
+            raise DataError(f"Failed to load {self.dataset_id}: {e}") from e
+
+        for idx, raw_example in enumerate(dataset):
+            try:
+                example = self._map_to_common_schema(raw_example)
+                yield example
+            except Exception as e:
+                log.warning("ambigqa_example_skip", idx=idx, error=str(e))
+                continue
+
+        log.info("ambigqa_load_complete", split=split, count=len(dataset))
 
     def verify_schema(self) -> dict[str, str]:
         """Verify AmbigQA schema.
@@ -71,7 +86,7 @@ class AmbigQALoader:
             Metadata dict with dataset_id, fields, license
 
         Raises:
-            DatasetError: If verification fails
+            DataError: If verification fails
         """
         # TODO(verify): Load dataset and check fields:
         # Expected fields: id, question, annotations (with type, answer, qaPairs)
@@ -97,48 +112,62 @@ class AmbigQALoader:
         Returns:
             Example in common schema
         """
-        example_id = f"ambigqa:validation:{raw_example['id']}"
+        # Normalize split name: validation -> dev, train -> train
+        split_normalized = "dev" if self._current_split == "validation" else self._current_split
+        example_id = f"ambigqa:{split_normalized}:{raw_example['id']}"
 
-        # Extract annotations (first annotation as primary)
-        annotations = raw_example.get("annotations", [{}])[0]
-        annotation_type = annotations.get("type")
+        # Annotations in HF datasets format: dict of lists
+        # {'type': [...], 'answer': [...], 'qaPairs': [...]}
+        annotations = raw_example.get("annotations", {})
+        ann_types = annotations.get("type", [])
 
-        is_ambiguous = annotation_type == "multipleQAs"
+        # Check if ANY annotation is multipleQAs (not just the first one)
+        is_ambiguous = "multipleQAs" in ann_types
 
         interpretations: list[GoldInterpretation] = []
         gold_answers: list[str] = []
 
         if is_ambiguous:
-            # Multiple interpretations
-            qa_pairs = annotations.get("qaPairs", [])
-            for i, qa_pair in enumerate(qa_pairs):
+            # Find the multipleQAs annotation index and use its qaPairs
+            multi_idx = ann_types.index("multipleQAs")
+            qa_pairs_list = annotations.get("qaPairs", [])
+            qa_pair_dict = qa_pairs_list[multi_idx] if multi_idx < len(qa_pairs_list) else {}
+
+            # qaPairs[i] = {'question': [q1, q2, ...], 'answer': [[a1], [a2], ...]}
+            questions = qa_pair_dict.get("question", [])
+            answers_list = qa_pair_dict.get("answer", [])
+
+            for i, disambig_q in enumerate(questions):
+                answers = answers_list[i] if i < len(answers_list) else []
                 interp = GoldInterpretation(
                     interp_id=f"{example_id}::i{i}",
-                    disambiguated_question=qa_pair.get("question", ""),
-                    answers=qa_pair.get("answer", []),
+                    disambiguated_question=disambig_q,
+                    answers=answers,
                 )
                 interpretations.append(interp)
-                gold_answers.extend(qa_pair.get("answer", []))
+                gold_answers.extend(answers)
         else:
-            # Single answer
+            # Single answer - use first annotation's answer
+            answer_lists = annotations.get("answer", [[]])
+            answer_list = answer_lists[0] if answer_lists else []
             interp = GoldInterpretation(
                 interp_id=f"{example_id}::i0",
                 disambiguated_question=raw_example["question"],
-                answers=annotations.get("answer", []),
+                answers=answer_list,
             )
             interpretations.append(interp)
-            gold_answers = annotations.get("answer", [])
+            gold_answers = answer_list
 
         return Example(
             example_id=example_id,
             dataset="ambigqa",
-            split="dev",
+            split=split_normalized,
             original_id=raw_example["id"],
             question=raw_example["question"],
             is_ambiguous=is_ambiguous,
             interpretations=interpretations,
             gold_answers=gold_answers,
-            source_metadata={"annotations": annotations},
+            source_metadata={"raw_annotations": annotations},
         )
 
 
