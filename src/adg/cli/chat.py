@@ -3,6 +3,8 @@
 Per spec: CLI for multi-turn chat.
 """
 
+from pathlib import Path
+
 import typer
 from rich import print as rprint
 from rich.prompt import Prompt
@@ -15,14 +17,24 @@ from adg.nli.mock_nli import MockNLIScorer
 
 def chat_interactive(
     mock: bool = typer.Option(True, help="Use mock backends (no model loading)"),
+    config: Path = typer.Option(Path("configs/base.yaml"), help="Config file path"),  # noqa: B008
 ) -> None:
     """Start interactive chat session."""
-    if not mock:
-        rprint("[red]Real models not yet implemented. Use --mock.[/red]")
-        raise typer.Exit(1)
+    if mock:
+        llm = MockLLMBackend()
+        nli = MockNLIScorer()
+    else:
+        # ponytail: lazy imports - don't load torch/transformers when using mock
+        from adg.config.loader import load_config
+        from adg.llm.hf_backend import HFLLMBackend
+        from adg.nli.hf_nli import HFNLIScorer
 
-    llm = MockLLMBackend()
-    nli = MockNLIScorer()
+        rprint(f"[dim]Loading models from {config}...[/dim]")
+        cfg = load_config(config)
+        llm = HFLLMBackend(cfg)
+        nli = HFNLIScorer(cfg)
+        rprint("[green]Models loaded.[/green]")
+
     manager = ConversationManager(llm_backend=llm, nli_scorer=nli)
 
     session = manager.start_session("cli_chat")

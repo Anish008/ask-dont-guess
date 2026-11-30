@@ -64,24 +64,24 @@ def process_query(query_text: str, session_id: str = "demo") -> tuple[str, str, 
         if session is None:
             session = manager.start_session(session_id)
 
-        # Process query
-        session, response, decision = manager.process_query(session, query)
+        # Process query - returns (session, response_text, decision)
+        session, response_text, decision = manager.process_query(session, query)
 
         # Format response based on action
         action = decision.action
 
         if action == "ANSWER":
-            response_text = f"**Answer:** {response.message}"
+            formatted_response = f"**Answer:** {response_text}"
             action_badge = "✅ ANSWER"
         elif action == "ASK":
-            response_text = f"**Question:** {response.message}\n\n"
-            if response.options:
-                response_text += "**Options:**\n"
-                for i, opt in enumerate(response.options, 1):
-                    response_text += f"{i}. {opt}\n"
+            formatted_response = f"**Question:** {response_text}\n\n"
+            if session.pending_clarification and session.pending_clarification.options:
+                formatted_response += "**Options:**\n"
+                for i, opt in enumerate(session.pending_clarification.options, 1):
+                    formatted_response += f"{i}. {opt}\n"
             action_badge = "❓ ASK"
         else:  # ABSTAIN
-            response_text = f"**Not confident:** {response.message}"
+            formatted_response = f"**Not confident:** {response_text}"
             action_badge = "⚠️ ABSTAIN"
 
         # Format decision info
@@ -93,13 +93,7 @@ def process_query(query_text: str, session_id: str = "demo") -> tuple[str, str, 
         for key, value in decision.confidence_scores.items():
             decision_info += f"- {key}: {value:.3f}\n"
 
-        # Add trace info if available
-        if decision.trace:
-            decision_info += "\n**Trace:**\n"
-            for key, value in decision.trace.items():
-                decision_info += f"- {key}: {value}\n"
-
-        return response_text, action_badge, decision_info
+        return formatted_response, action_badge, decision_info
 
     except Exception as e:
         log.error("demo_error", error=str(e))

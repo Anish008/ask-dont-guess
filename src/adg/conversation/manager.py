@@ -74,6 +74,9 @@ class ConversationManager:
         self.significance_rho = significance_rho
         self.clustering_algorithm = clustering_algorithm
 
+        # ponytail: dict for session storage, no redis/db complexity
+        self._sessions: dict[str, SessionState] = {}
+
         log.info(
             "conversation_manager_initialized",
             n_samples=n_samples,
@@ -90,7 +93,29 @@ class ConversationManager:
         Returns:
             New SessionState
         """
-        return conv_state.create_session(session_id, ttl_seconds)
+        session = conv_state.create_session(session_id, ttl_seconds)
+        self._sessions[session_id] = session
+        return session
+
+    def get_session(self, session_id: str) -> SessionState | None:
+        """Get existing session by ID.
+
+        Args:
+            session_id: Session identifier
+
+        Returns:
+            SessionState or None if not found
+        """
+        return self._sessions.get(session_id)
+
+    def reset_session(self, session_id: str) -> None:
+        """Reset/delete a session.
+
+        Args:
+            session_id: Session identifier
+        """
+        self._sessions.pop(session_id, None)
+        log.info("session_reset", session_id=session_id)
 
     def process_query(
         self,

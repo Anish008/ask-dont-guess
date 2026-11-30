@@ -41,28 +41,29 @@ async def chat(
         log.info("session_created", session_id=session_id)
 
     # Create query
-    query = Query(query_id=f"{session_id}_{session.turn_number}", text=request.message)
+    turn_number = len(session.turns)
+    query = Query(query_id=f"{session_id}_{turn_number}", text=request.message)
 
     # Process query
     session, response_text, decision = manager.process_query(session, query)
 
     # Get options if this is an ASK action
     options = None
-    if session.clarifying_question is not None:
-        options = session.clarifying_question.options
+    if session.pending_clarification is not None:
+        options = session.pending_clarification.options
 
     log.info(
         "chat_processed",
         session_id=session_id,
-        action=decision.action.value,
-        turn=session.turn_number,
+        action=decision.action,
+        turn=len(session.turns),
     )
 
     return ChatResponse(
         session_id=session_id,
         message=response_text,
-        action=decision.action.value,
+        action=decision.action,
         options=options,
         decision=decision,
-        turn_number=session.turn_number,
+        turn_number=len(session.turns),
     )
