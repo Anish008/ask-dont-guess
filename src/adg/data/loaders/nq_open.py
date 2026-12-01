@@ -7,7 +7,7 @@ TODO(verify): Dataset ID, fields, license before real implementation.
 from collections.abc import Iterator
 from pathlib import Path
 
-from adg.core.errors import DatasetError
+from adg.core.errors import DataError
 from adg.core.logging import get_logger
 from adg.data.schema import Example, GoldInterpretation
 
@@ -21,13 +21,14 @@ class NQOpenLoader:
     Source: Hugging Face Hub (TODO(verify): exact dataset_id)
     """
 
-    def __init__(self, dataset_id: str = "nq_open"):
+    def __init__(self, dataset_id: str = "google-research-datasets/nq_open"):
         """Initialize NQ-open loader.
 
         Args:
-            dataset_id: Hugging Face dataset ID (TODO(verify) before use)
+            dataset_id: Hugging Face dataset ID
         """
         self.dataset_id = dataset_id
+        self._current_split = "validation"
 
         log.info("nq_open_loader_init", dataset_id=dataset_id)
 
@@ -46,21 +47,34 @@ class NQOpenLoader:
             Example objects in common schema
 
         Raises:
-            DatasetError: If loading fails
+            DataError: If loading fails
         """
-        # TODO(verify): Actual implementation requires:
-        # 1. Install datasets library
-        # 2. Verify dataset_id exists on HF Hub
-        # 3. Verify field names (expected: question, answer)
-        # 4. Verify license
-        log.warning(
-            "nq_open_load_not_implemented",
-            message="NQ-open loader is a placeholder. Real implementation requires dataset verification.",
-        )
-        raise DatasetError(
-            "NQ-open loader not yet implemented. "
-            "Must verify dataset schema per spec §9.1 before loading."
-        )
+        try:
+            from datasets import load_dataset
+        except ImportError as e:
+            raise DataError("datasets library not installed. Run: pip install datasets") from e
+
+        log.info("nq_open_load_start", split=split)
+        self._current_split = split
+
+        try:
+            dataset = load_dataset(
+                self.dataset_id,
+                split=split,
+                cache_dir=str(cache_dir) if cache_dir else None,
+            )
+        except Exception as e:
+            raise DataError(f"Failed to load {self.dataset_id}: {e}") from e
+
+        for idx, raw_example in enumerate(dataset):
+            try:
+                example = self._map_to_common_schema(raw_example, idx)
+                yield example
+            except Exception as e:
+                log.warning("nq_open_example_skip", idx=idx, error=str(e))
+                continue
+
+        log.info("nq_open_load_complete", split=split, count=len(dataset))
 
     def verify_schema(self) -> dict[str, str]:
         """Verify NQ-open schema.
@@ -69,7 +83,7 @@ class NQOpenLoader:
             Metadata dict with dataset_id, fields, license
 
         Raises:
-            DatasetError: If verification fails
+            DataError: If verification fails
         """
         # TODO(verify): Load dataset and check fields:
         # Expected fields: question, answer (list[str])
@@ -93,7 +107,9 @@ class NQOpenLoader:
         Returns:
             Example in common schema
         """
-        example_id = f"nq_open:validation:{example_idx}"
+        # Normalize split name: validation -> dev, train -> train
+        split_normalized = "dev" if self._current_split == "validation" else self._current_split
+        example_id = f"nq_open:{split_normalized}:{example_idx}"
 
         # NQ-open has single answer (not ambiguous)
         answers = raw_example.get("answer", [])
@@ -107,7 +123,7 @@ class NQOpenLoader:
         return Example(
             example_id=example_id,
             dataset="nq_open",
-            split="dev",
+            split=split_normalized,
             original_id=str(example_idx),
             question=raw_example["question"],
             is_ambiguous=False,

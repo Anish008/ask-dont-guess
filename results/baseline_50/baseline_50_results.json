@@ -1,0 +1,43 @@
+{
+  "run_name": "baseline_50",
+  "methods": [
+    {
+      "method_name": "always_answer",
+      "n_examples": 100,
+      "n_ambiguous": 26,
+      "n_clear": 74,
+      "three_way_accuracy": 0.74,
+      "ask_precision": 0.0,
+      "ask_recall": 0.0,
+      "ask_f1": 0.0,
+      "answer_em": 0.05,
+      "answer_f1": 0.10214864787920319,
+      "n_answered": 100,
+      "n_asked": 0,
+      "n_abstained": 0,
+      "avg_time_per_example": 30.582050659656524
+    },
+    {
+      "method_name": "ask_if_unclear",
+      "n_examples": 100,
+      "n_ambiguous": 26,
+      "n_clear": 74,
+      "three_way_accuracy": 0.32,
+      "ask_precision": 0.0,
+      "ask_recall": 0.0,
+      "ask_f1": 0.0,
+      "answer_em": 0.0,
+      "answer_f1": 0.026471276684432127,
+      "n_answered": 46,
+      "n_asked": 14,
+      "n_abstained": 40,
+      "avg_time_per_example": 60.84378837108612
+    }
+  ],
+  "config": {
+    "run_name": "baseline_50",
+    "output_dir": "results\\baseline_50",
+    "n_examples": 50,
+    "seed": 42
+  }
+}
