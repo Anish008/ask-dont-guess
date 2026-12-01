@@ -28,6 +28,6 @@ async def health_check(
     return HealthResponse(
         status="ok",
         models_loaded=True,  # Manager exists means models loaded
-        device=hw_info.device.value,
+        device=hw_info.device,
         version=version,
     )

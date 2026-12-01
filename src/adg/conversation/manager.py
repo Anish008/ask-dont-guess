@@ -45,6 +45,7 @@ class ConversationManager:
         max_new_tokens: int = 256,
         significance_rho: float = 0.25,
         clustering_algorithm: str = "agglomerative",
+        interpretation_channel_enabled: bool = True,
     ):
         """Initialize conversation manager.
 
@@ -60,6 +61,8 @@ class ConversationManager:
             max_new_tokens: Maximum tokens per sample
             significance_rho: Significance threshold for clustering
             clustering_algorithm: Clustering algorithm to use
+            interpretation_channel_enabled: Enable interpretation channel (ADG+IC).
+                False for ADG-Core (proposal-faithful).
         """
         self.sampler = Sampler(llm_backend)
         self.nli_scorer = nli_scorer
@@ -73,6 +76,7 @@ class ConversationManager:
         self.max_new_tokens = max_new_tokens
         self.significance_rho = significance_rho
         self.clustering_algorithm = clustering_algorithm
+        self.interpretation_channel_enabled = interpretation_channel_enabled
 
         # ponytail: dict for session storage, no redis/db complexity
         self._sessions: dict[str, SessionState] = {}
@@ -81,6 +85,7 @@ class ConversationManager:
             "conversation_manager_initialized",
             n_samples=n_samples,
             clustering_algorithm=clustering_algorithm,
+            interpretation_channel=interpretation_channel_enabled,
         )
 
     def start_session(self, session_id: str, ttl_seconds: int = 3600) -> SessionState:
@@ -164,12 +169,16 @@ class ConversationManager:
             algorithm=self.clustering_algorithm,
         )
 
-        # Compute interpretation divergence
-        interp_divergence = compute_interpretation_divergence(
-            samples=sampling_result.samples,
-            clusters=clustering_result.clusters,
-            nli_scorer=self.nli_scorer,
-        )
+        # Compute interpretation divergence (only for ADG+IC)
+        if self.interpretation_channel_enabled:
+            interp_divergence: float | None = compute_interpretation_divergence(
+                samples=sampling_result.samples,
+                clusters=clustering_result.clusters,
+                nli_scorer=self.nli_scorer,
+            )
+        else:
+            # ADG-Core: no interpretation channel
+            interp_divergence = None
 
         # Compute aggregate features
         features = compute_aggregate_features(

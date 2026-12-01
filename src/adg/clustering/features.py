@@ -18,7 +18,7 @@ def compute_aggregate_features(
     relations: PairwiseRelations,
     significance_rho: float = 0.25,
     gamma: float = 0.5,
-    interpretation_divergence: float = 0.0,
+    interpretation_divergence: float | None = None,
 ) -> AggregateFeatures:
     """Compute aggregate features for decision engine.
 
@@ -30,7 +30,8 @@ def compute_aggregate_features(
         relations: Pairwise relations for intra-cluster agreement
         significance_rho: Significance threshold (default 0.25)
         gamma: Exponent for ask_score (default 0.5)
-        interpretation_divergence: Divergence from interpretation channel (default 0.0)
+        interpretation_divergence: Divergence from interpretation channel.
+            If None (ADG-Core), uses cluster structure for ask_score.
 
     Returns:
         AggregateFeatures with all decision-relevant features
@@ -74,14 +75,30 @@ def compute_aggregate_features(
     invalid_rate = invalid_samples / n_samples if n_samples > 0 else 0.0
 
     # Compute derived scores (§4.6)
-    # ask_score = (1 - p1)^gamma * interpretation_divergence
-    ask_score = ((1 - p1) ** gamma) * interpretation_divergence
+    if interpretation_divergence is not None:
+        # ADG+IC: use interpretation channel
+        # ask_score = (1 - p1)^gamma * interpretation_divergence
+        ask_score = ((1 - p1) ** gamma) * interpretation_divergence
+        # answer_score = p1 * (1 - interpretation_divergence)
+        answer_score = p1 * (1 - interpretation_divergence)
+    else:
+        # ADG-Core: use cluster structure only
+        # ask_score based on: multiple significant clusters + good coverage + low separation
+        # Low separation = clusters are different = ambiguous
+        if n_significant >= 2 and coverage >= 0.5:  # noqa: PLR2004
+            # Key insight: p2/p1 ratio indicates how competitive second cluster is
+            # If p2 is close to p1 (ratio near 1), it's more ambiguous
+            balance = p2 / p1 if p1 > 0 else 0.0
+            # Separation: 0 = very different (good for ASK), 1 = identical (bad)
+            # ask_score = balance * coverage * (1 - separation)
+            ask_score = balance * coverage * (1 - separation)
+        else:
+            ask_score = 0.0
+        # answer_score = p1 (simple: dominant cluster = confident answer)
+        answer_score = p1
 
     # abstain_score = max(refusal_rate, invalid_rate) * (1 - p1)
     abstain_score = max(refusal_rate, invalid_rate) * (1 - p1)
-
-    # answer_score = p1 * (1 - interpretation_divergence)
-    answer_score = p1 * (1 - interpretation_divergence)
 
     log.debug(
         "aggregate_features_computed",
