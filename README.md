@@ -6,6 +6,19 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)]()
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
+[![Demo](https://img.shields.io/badge/Demo-Hugging%20Face-yellow)](https://huggingface.co/spaces/Anish008/ask-dont-guess)
+
+---
+
+## Try it Live!
+
+<a href="https://huggingface.co/spaces/Anish008/ask-dont-guess">
+  <img src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-blue" alt="Hugging Face Spaces"/>
+</a>
+
+**[Launch Interactive Demo](https://huggingface.co/spaces/Anish008/ask-dont-guess)** - No installation required!
+
+> Ask questions like *"What is the capital of Georgia?"* and see ADG detect ambiguity and ask for clarification.
 
 ---
 
