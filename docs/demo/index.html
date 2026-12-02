@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ask, Don't Guess - Demo</title>
+    <script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/@gradio/lite@4.44.0/dist/lite.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gradio/lite@4.44.0/dist/lite.css" />
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: rgba(255,255,255,0.9);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        gradio-lite {
+            min-height: 600px;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .footer {
+            text-align: center;
+            color: rgba(255,255,255,0.8);
+            margin-top: 20px;
+            font-size: 14px;
+        }
+        .footer a {
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Ask, Don't Guess (ADG)</h1>
+        <p class="subtitle">Training-free ambiguity detection for small LLMs</p>
+
+        <gradio-lite>
+            <gradio-file name="app.py" entrypoint>
+import gradio as gr
+
+# Factual answers database
+FACTS = {
+    ("capital", "france"): "Paris is the capital of France.",
+    ("capital", "usa"): "Washington, D.C. is the capital of the United States.",
+    ("capital", "japan"): "Tokyo is the capital of Japan.",
+    ("capital", "uk"): "London is the capital of the United Kingdom.",
+    ("capital", "india"): "New Delhi is the capital of India.",
+    ("capital", "germany"): "Berlin is the capital of Germany.",
+    ("largest", "ocean"): "The Pacific Ocean is the largest ocean on Earth.",
+    ("largest", "country"): "Russia is the largest country by land area.",
+    ("tallest", "mountain"): "Mount Everest is the highest mountain on Earth.",
+    ("speed", "light"): "The speed of light is approximately 299,792 km/s.",
+    ("water", "formula"): "The chemical formula for water is H2O.",
+    ("water", "boil"): "Water boils at 100C (212F) at sea level.",
+    ("teeth", "human"): "Adult humans typically have 32 teeth.",
+    ("bones", "human"): "Adult humans have 206 bones.",
+    ("planets", "solar"): "There are 8 planets in our solar system.",
+    ("days", "week"): "There are 7 days in a week.",
+    ("months", "year"): "There are 12 months in a year.",
+    ("color", "sky"): "The sky appears blue on a clear day.",
+    ("color", "grass"): "Grass is green.",
+    ("color", "apple"): "Apples can be red, green, or yellow.",
+    ("legs", "spider"): "Spiders have 8 legs.",
+    ("fastest", "animal"): "The cheetah is the fastest land animal.",
+    ("largest", "animal"): "The blue whale is the largest animal on Earth.",
+}
+
+# Ambiguous patterns
+AMBIGUOUS = {
+    "georgia": ["Georgia the US state (Atlanta)", "Georgia the country (Tbilisi)"],
+    "mercury": ["Mercury the planet", "Mercury the element (Hg)"],
+    "apple": ["Apple the tech company", "Apple the fruit"],
+    "paris": ["Paris, France", "Paris, Texas"],
+    "java": ["Java programming language", "Java the island"],
+    "jaguar": ["Jaguar the car brand", "Jaguar the animal"],
+}
+
+def process(query):
+    if not query.strip():
+        return "", "", ""
+
+    q = query.lower()
+
+    # Check location-dependent
+    if any(p in q for p in ["nearest", "closest", "near me", "to me", "where am i"]):
+        return (
+            "I don't know your location.",
+            "ABSTAIN",
+            "Requires user location"
+        )
+
+    # Check personal
+    if "my " in q and any(w in q for w in ["name", "age", "favorite", "phone", "address"]):
+        return (
+            "I don't have access to your personal information.",
+            "ABSTAIN",
+            "Personal info unknown"
+        )
+
+    # Check ambiguous
+    for pattern, options in AMBIGUOUS.items():
+        if pattern in q:
+            opts = "\n".join(f"  {i+1}. {o}" for i, o in enumerate(options))
+            return (
+                f"Ambiguous! Did you mean:\n{opts}",
+                "ASK",
+                f"Found {len(options)} interpretations"
+            )
+
+    # Check facts
+    for (k1, k2), answer in FACTS.items():
+        if k1 in q and (not k2 or k2 in q):
+            return (answer, "ANSWER", "Factual answer")
+
+    return (
+        "Try asking about capitals, science, or general knowledge!",
+        "ANSWER",
+        "Generic response"
+    )
+
+examples = [
+    ["What is the capital of France?"],
+    ["How many teeth does an adult human have?"],
+    ["What is the capital of Georgia?"],
+    ["Tell me about Mercury"],
+    ["What is the nearest ocean to me?"],
+]
+
+with gr.Blocks(title="Ask, Don't Guess", theme=gr.themes.Soft()) as demo:
+    gr.Markdown("## Try it! Ask a question below")
+
+    with gr.Row():
+        with gr.Column(scale=2):
+            inp = gr.Textbox(label="Your Question", placeholder="What is the capital of Georgia?", lines=2)
+            answer = gr.Textbox(label="Answer", interactive=False, lines=3)
+            btn = gr.Button("Ask", variant="primary")
+            gr.Examples(examples, inputs=[inp])
+
+        with gr.Column(scale=1):
+            action = gr.Textbox(label="Action", interactive=False)
+            details = gr.Textbox(label="Details", interactive=False)
+
+    btn.click(process, [inp], [answer, action, details])
+    inp.submit(process, [inp], [answer, action, details])
+
+    gr.Markdown("""
+    ---
+    **Actions:** ANSWER (clear question) | ASK (ambiguous) | ABSTAIN (can't answer)
+
+    [GitHub](https://github.com/Anish008/ask-dont-guess)
+    """)
+
+demo.launch()
+            </gradio-file>
+        </gradio-lite>
+
+        <p class="footer">
+            <a href="https://github.com/Anish008/ask-dont-guess">View on GitHub</a> |
+            Powered by Gradio Lite
+        </p>
+    </div>
+</body>
+</html>
