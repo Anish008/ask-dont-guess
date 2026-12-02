@@ -6,13 +6,13 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)]()
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![Demo](https://img.shields.io/badge/Demo-Live-brightgreen)](https://anish008.github.io/ask-dont-guess/demo/)
+[![Demo](https://img.shields.io/badge/Demo-Live-brightgreen)](https://anish008.github.io/ask-dont-guess/)
 
 ---
 
 ## Try it Live!
 
-**[Launch Interactive Demo](https://anish008.github.io/ask-dont-guess/demo/)** - Runs entirely in your browser, no installation required!
+**[Launch Interactive Demo](https://anish008.github.io/ask-dont-guess/)** - Runs entirely in your browser, no installation required!
 
 > Ask questions like *"What is the capital of Georgia?"* and see ADG detect ambiguity and ask for clarification.
 
