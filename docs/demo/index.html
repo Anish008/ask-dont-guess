@@ -4,176 +4,415 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ask, Don't Guess - Demo</title>
-    <script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/@gradio/lite@4.44.0/dist/lite.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gradio/lite@4.44.0/dist/lite.css" />
     <style>
-        body {
+        * {
+            box-sizing: border-box;
             margin: 0;
-            padding: 20px;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
+            padding: 20px;
         }
         .container {
-            max-width: 1200px;
+            max-width: 800px;
             margin: 0 auto;
         }
         h1 {
             color: white;
             text-align: center;
-            margin-bottom: 10px;
+            font-size: 2.5rem;
+            margin-bottom: 8px;
         }
         .subtitle {
             color: rgba(255,255,255,0.9);
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 24px;
+            font-size: 1.1rem;
         }
-        gradio-lite {
-            min-height: 600px;
-            border-radius: 12px;
-            overflow: hidden;
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .input-group {
+            margin-bottom: 16px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 14px 16px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .result {
+            margin-top: 24px;
+            padding: 20px;
+            border-radius: 12px;
+            display: none;
+        }
+        .result.show {
+            display: block;
+        }
+        .result.answer {
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+        }
+        .result.ask {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+        }
+        .result.abstain {
+            background: #fce4ec;
+            border-left: 4px solid #e91e63;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        .badge.answer { background: #4caf50; color: white; }
+        .badge.ask { background: #ff9800; color: white; }
+        .badge.abstain { background: #e91e63; color: white; }
+        .result-text {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #333;
+            white-space: pre-line;
+        }
+        .examples {
+            margin-top: 24px;
+        }
+        .examples h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .example-btn {
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            padding: 10px 16px;
+            margin: 4px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .example-btn:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
         }
         .footer {
             text-align: center;
+            margin-top: 24px;
             color: rgba(255,255,255,0.8);
-            margin-top: 20px;
-            font-size: 14px;
         }
         .footer a {
             color: white;
+            text-decoration: none;
+            font-weight: 600;
         }
+        .footer a:hover {
+            text-decoration: underline;
+        }
+        .how-it-works {
+            margin-top: 24px;
+            padding-top: 24px;
+            border-top: 1px solid #eee;
+        }
+        .how-it-works h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #333;
+        }
+        .how-it-works p {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .actions-legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        .action-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+        }
+        .action-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .action-dot.answer { background: #4caf50; }
+        .action-dot.ask { background: #ff9800; }
+        .action-dot.abstain { background: #e91e63; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Ask, Don't Guess (ADG)</h1>
+        <h1>Ask, Don't Guess</h1>
         <p class="subtitle">Training-free ambiguity detection for small LLMs</p>
 
-        <gradio-lite>
-            <gradio-file name="app.py" entrypoint>
-import gradio as gr
+        <div class="card">
+            <div class="input-group">
+                <label for="question">Your Question</label>
+                <input type="text" id="question" placeholder="What is the capital of Georgia?" autofocus>
+            </div>
 
-# Factual answers database
-FACTS = {
-    ("capital", "france"): "Paris is the capital of France.",
-    ("capital", "usa"): "Washington, D.C. is the capital of the United States.",
-    ("capital", "japan"): "Tokyo is the capital of Japan.",
-    ("capital", "uk"): "London is the capital of the United Kingdom.",
-    ("capital", "india"): "New Delhi is the capital of India.",
-    ("capital", "germany"): "Berlin is the capital of Germany.",
-    ("largest", "ocean"): "The Pacific Ocean is the largest ocean on Earth.",
-    ("largest", "country"): "Russia is the largest country by land area.",
-    ("tallest", "mountain"): "Mount Everest is the highest mountain on Earth.",
-    ("speed", "light"): "The speed of light is approximately 299,792 km/s.",
-    ("water", "formula"): "The chemical formula for water is H2O.",
-    ("water", "boil"): "Water boils at 100C (212F) at sea level.",
-    ("teeth", "human"): "Adult humans typically have 32 teeth.",
-    ("bones", "human"): "Adult humans have 206 bones.",
-    ("planets", "solar"): "There are 8 planets in our solar system.",
-    ("days", "week"): "There are 7 days in a week.",
-    ("months", "year"): "There are 12 months in a year.",
-    ("color", "sky"): "The sky appears blue on a clear day.",
-    ("color", "grass"): "Grass is green.",
-    ("color", "apple"): "Apples can be red, green, or yellow.",
-    ("legs", "spider"): "Spiders have 8 legs.",
-    ("fastest", "animal"): "The cheetah is the fastest land animal.",
-    ("largest", "animal"): "The blue whale is the largest animal on Earth.",
-}
+            <button class="btn" onclick="processQuestion()">Ask</button>
 
-# Ambiguous patterns
-AMBIGUOUS = {
-    "georgia": ["Georgia the US state (Atlanta)", "Georgia the country (Tbilisi)"],
-    "mercury": ["Mercury the planet", "Mercury the element (Hg)"],
-    "apple": ["Apple the tech company", "Apple the fruit"],
-    "paris": ["Paris, France", "Paris, Texas"],
-    "java": ["Java programming language", "Java the island"],
-    "jaguar": ["Jaguar the car brand", "Jaguar the animal"],
-}
+            <div id="result" class="result">
+                <span id="badge" class="badge"></span>
+                <div id="result-text" class="result-text"></div>
+            </div>
 
-def process(query):
-    if not query.strip():
-        return "", "", ""
+            <div class="examples">
+                <h3>Try these examples</h3>
+                <button class="example-btn" onclick="tryExample('What is the capital of France?')">Capital of France</button>
+                <button class="example-btn" onclick="tryExample('What is the capital of Georgia?')">Capital of Georgia</button>
+                <button class="example-btn" onclick="tryExample('Tell me about Mercury')">About Mercury</button>
+                <button class="example-btn" onclick="tryExample('How many teeth does a human have?')">Human teeth</button>
+                <button class="example-btn" onclick="tryExample('What is the nearest ocean to me?')">Nearest ocean</button>
+                <button class="example-btn" onclick="tryExample('What is my favorite color?')">My favorite color</button>
+            </div>
 
-    q = query.lower()
-
-    # Check location-dependent
-    if any(p in q for p in ["nearest", "closest", "near me", "to me", "where am i"]):
-        return (
-            "I don't know your location.",
-            "ABSTAIN",
-            "Requires user location"
-        )
-
-    # Check personal
-    if "my " in q and any(w in q for w in ["name", "age", "favorite", "phone", "address"]):
-        return (
-            "I don't have access to your personal information.",
-            "ABSTAIN",
-            "Personal info unknown"
-        )
-
-    # Check ambiguous
-    for pattern, options in AMBIGUOUS.items():
-        if pattern in q:
-            opts = "\n".join(f"  {i+1}. {o}" for i, o in enumerate(options))
-            return (
-                f"Ambiguous! Did you mean:\n{opts}",
-                "ASK",
-                f"Found {len(options)} interpretations"
-            )
-
-    # Check facts
-    for (k1, k2), answer in FACTS.items():
-        if k1 in q and (not k2 or k2 in q):
-            return (answer, "ANSWER", "Factual answer")
-
-    return (
-        "Try asking about capitals, science, or general knowledge!",
-        "ANSWER",
-        "Generic response"
-    )
-
-examples = [
-    ["What is the capital of France?"],
-    ["How many teeth does an adult human have?"],
-    ["What is the capital of Georgia?"],
-    ["Tell me about Mercury"],
-    ["What is the nearest ocean to me?"],
-]
-
-with gr.Blocks(title="Ask, Don't Guess", theme=gr.themes.Soft()) as demo:
-    gr.Markdown("## Try it! Ask a question below")
-
-    with gr.Row():
-        with gr.Column(scale=2):
-            inp = gr.Textbox(label="Your Question", placeholder="What is the capital of Georgia?", lines=2)
-            answer = gr.Textbox(label="Answer", interactive=False, lines=3)
-            btn = gr.Button("Ask", variant="primary")
-            gr.Examples(examples, inputs=[inp])
-
-        with gr.Column(scale=1):
-            action = gr.Textbox(label="Action", interactive=False)
-            details = gr.Textbox(label="Details", interactive=False)
-
-    btn.click(process, [inp], [answer, action, details])
-    inp.submit(process, [inp], [answer, action, details])
-
-    gr.Markdown("""
-    ---
-    **Actions:** ANSWER (clear question) | ASK (ambiguous) | ABSTAIN (can't answer)
-
-    [GitHub](https://github.com/Anish008/ask-dont-guess)
-    """)
-
-demo.launch()
-            </gradio-file>
-        </gradio-lite>
+            <div class="how-it-works">
+                <h3>How ADG Works</h3>
+                <p>ADG samples multiple answers from an LLM, groups them by semantic meaning, and analyzes the cluster structure to detect ambiguity vs. ignorance.</p>
+                <div class="actions-legend">
+                    <div class="action-item"><span class="action-dot answer"></span> ANSWER - Clear question</div>
+                    <div class="action-item"><span class="action-dot ask"></span> ASK - Ambiguous, needs clarification</div>
+                    <div class="action-item"><span class="action-dot abstain"></span> ABSTAIN - Cannot answer</div>
+                </div>
+            </div>
+        </div>
 
         <p class="footer">
-            <a href="https://github.com/Anish008/ask-dont-guess">View on GitHub</a> |
-            Powered by Gradio Lite
+            <a href="https://github.com/Anish008/ask-dont-guess">View on GitHub</a>
         </p>
     </div>
+
+    <script>
+        // Factual answers database
+        const FACTS = {
+            'capital_france': 'Paris is the capital of France.',
+            'capital_usa': 'Washington, D.C. is the capital of the United States.',
+            'capital_japan': 'Tokyo is the capital of Japan.',
+            'capital_uk': 'London is the capital of the United Kingdom.',
+            'capital_india': 'New Delhi is the capital of India.',
+            'capital_germany': 'Berlin is the capital of Germany.',
+            'capital_italy': 'Rome is the capital of Italy.',
+            'capital_spain': 'Madrid is the capital of Spain.',
+            'capital_china': 'Beijing is the capital of China.',
+            'capital_russia': 'Moscow is the capital of Russia.',
+            'largest_ocean': 'The Pacific Ocean is the largest ocean on Earth.',
+            'largest_country': 'Russia is the largest country by land area.',
+            'tallest_mountain': 'Mount Everest is the highest mountain on Earth at 8,849 meters.',
+            'speed_light': 'The speed of light is approximately 299,792 km/s.',
+            'water_formula': 'The chemical formula for water is H2O.',
+            'water_boil': 'Water boils at 100°C (212°F) at sea level.',
+            'teeth_human': 'Adult humans typically have 32 teeth.',
+            'bones_human': 'Adult humans have 206 bones.',
+            'planets_solar': 'There are 8 planets in our solar system.',
+            'days_week': 'There are 7 days in a week.',
+            'months_year': 'There are 12 months in a year.',
+            'color_sky': 'The sky appears blue on a clear day due to Rayleigh scattering.',
+            'color_grass': 'Grass is green due to chlorophyll.',
+            'legs_spider': 'Spiders have 8 legs.',
+            'fastest_animal': 'The cheetah is the fastest land animal, reaching speeds up to 120 km/h.',
+            'largest_animal': 'The blue whale is the largest animal on Earth.',
+        };
+
+        // Ambiguous patterns
+        const AMBIGUOUS = {
+            'georgia': ['Georgia the US state (capital: Atlanta)', 'Georgia the country (capital: Tbilisi)'],
+            'mercury': ['Mercury the planet (closest to the Sun)', 'Mercury the chemical element (Hg, liquid metal)'],
+            'apple': ['Apple Inc. (technology company)', 'Apple (the fruit)'],
+            'paris': ['Paris, France (capital city)', 'Paris, Texas (US city)'],
+            'java': ['Java (programming language)', 'Java (Indonesian island)'],
+            'jaguar': ['Jaguar (car brand)', 'Jaguar (wild cat)'],
+            'amazon': ['Amazon (e-commerce company)', 'Amazon (rainforest/river)'],
+            'python': ['Python (programming language)', 'Python (snake)'],
+        };
+
+        function processQuestion() {
+            const input = document.getElementById('question');
+            const query = input.value.trim().toLowerCase();
+
+            if (!query) return;
+
+            let action, text;
+
+            // Check location-dependent questions
+            const locationPatterns = ['nearest', 'closest', 'near me', 'to me', 'from me', 'where am i', 'my location'];
+            if (locationPatterns.some(p => query.includes(p))) {
+                action = 'abstain';
+                text = "I don't know your location. This question requires knowing where you are, which I don't have access to.";
+                showResult(action, text);
+                return;
+            }
+
+            // Check personal questions
+            const personalWords = ['my name', 'my age', 'my favorite', 'my phone', 'my address', 'my password', 'my birthday'];
+            if (personalWords.some(p => query.includes(p))) {
+                action = 'abstain';
+                text = "I don't have access to your personal information. This is something only you would know.";
+                showResult(action, text);
+                return;
+            }
+
+            // Check ambiguous patterns
+            for (const [pattern, options] of Object.entries(AMBIGUOUS)) {
+                if (query.includes(pattern)) {
+                    // Check if already disambiguated
+                    const disambiguators = {
+                        'georgia': ['state', 'country', 'atlanta', 'tbilisi', 'usa', 'caucasus'],
+                        'mercury': ['planet', 'element', 'chemical', 'space'],
+                        'apple': ['company', 'fruit', 'iphone', 'eat'],
+                        'paris': ['france', 'texas', 'french'],
+                        'java': ['programming', 'code', 'island', 'indonesia'],
+                        'jaguar': ['car', 'animal', 'cat', 'vehicle'],
+                        'amazon': ['company', 'forest', 'river', 'website'],
+                        'python': ['programming', 'code', 'snake', 'animal'],
+                    };
+
+                    if (!disambiguators[pattern].some(d => query.includes(d))) {
+                        action = 'ask';
+                        text = "This question is ambiguous. Did you mean:\n\n" +
+                               options.map((o, i) => `  ${i + 1}. ${o}`).join('\n');
+                        showResult(action, text);
+                        return;
+                    }
+                }
+            }
+
+            // Check facts
+            const factChecks = [
+                { keys: ['capital', 'france'], fact: 'capital_france' },
+                { keys: ['capital', 'usa'], fact: 'capital_usa' },
+                { keys: ['capital', 'united states'], fact: 'capital_usa' },
+                { keys: ['capital', 'america'], fact: 'capital_usa' },
+                { keys: ['capital', 'japan'], fact: 'capital_japan' },
+                { keys: ['capital', 'uk'], fact: 'capital_uk' },
+                { keys: ['capital', 'england'], fact: 'capital_uk' },
+                { keys: ['capital', 'britain'], fact: 'capital_uk' },
+                { keys: ['capital', 'india'], fact: 'capital_india' },
+                { keys: ['capital', 'germany'], fact: 'capital_germany' },
+                { keys: ['capital', 'italy'], fact: 'capital_italy' },
+                { keys: ['capital', 'spain'], fact: 'capital_spain' },
+                { keys: ['capital', 'china'], fact: 'capital_china' },
+                { keys: ['capital', 'russia'], fact: 'capital_russia' },
+                { keys: ['largest', 'ocean'], fact: 'largest_ocean' },
+                { keys: ['largest', 'country'], fact: 'largest_country' },
+                { keys: ['tallest', 'mountain'], fact: 'tallest_mountain' },
+                { keys: ['highest', 'mountain'], fact: 'tallest_mountain' },
+                { keys: ['speed', 'light'], fact: 'speed_light' },
+                { keys: ['water', 'formula'], fact: 'water_formula' },
+                { keys: ['h2o'], fact: 'water_formula' },
+                { keys: ['water', 'boil'], fact: 'water_boil' },
+                { keys: ['teeth', 'human'], fact: 'teeth_human' },
+                { keys: ['teeth', 'adult'], fact: 'teeth_human' },
+                { keys: ['bones', 'human'], fact: 'bones_human' },
+                { keys: ['bones', 'body'], fact: 'bones_human' },
+                { keys: ['planets', 'solar'], fact: 'planets_solar' },
+                { keys: ['how many', 'planets'], fact: 'planets_solar' },
+                { keys: ['days', 'week'], fact: 'days_week' },
+                { keys: ['months', 'year'], fact: 'months_year' },
+                { keys: ['color', 'sky'], fact: 'color_sky' },
+                { keys: ['colour', 'sky'], fact: 'color_sky' },
+                { keys: ['why', 'sky', 'blue'], fact: 'color_sky' },
+                { keys: ['color', 'grass'], fact: 'color_grass' },
+                { keys: ['legs', 'spider'], fact: 'legs_spider' },
+                { keys: ['fastest', 'animal'], fact: 'fastest_animal' },
+                { keys: ['largest', 'animal'], fact: 'largest_animal' },
+                { keys: ['biggest', 'animal'], fact: 'largest_animal' },
+            ];
+
+            for (const check of factChecks) {
+                if (check.keys.every(k => query.includes(k))) {
+                    action = 'answer';
+                    text = FACTS[check.fact];
+                    showResult(action, text);
+                    return;
+                }
+            }
+
+            // Default response
+            action = 'answer';
+            text = "I can help with factual questions! Try asking about:\n\n• World capitals\n• Science facts (speed of light, water formula)\n• Human body (teeth, bones)\n• Geography (largest ocean, tallest mountain)\n• Animals (fastest, largest)";
+            showResult(action, text);
+        }
+
+        function showResult(action, text) {
+            const result = document.getElementById('result');
+            const badge = document.getElementById('badge');
+            const resultText = document.getElementById('result-text');
+
+            result.className = 'result show ' + action;
+            badge.className = 'badge ' + action;
+
+            const badgeText = {
+                'answer': 'ANSWER',
+                'ask': 'ASK - Clarification Needed',
+                'abstain': 'ABSTAIN - Cannot Answer'
+            };
+
+            badge.textContent = badgeText[action];
+            resultText.textContent = text;
+        }
+
+        function tryExample(question) {
+            document.getElementById('question').value = question;
+            processQuestion();
+        }
+
+        // Handle Enter key
+        document.getElementById('question').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                processQuestion();
+            }
+        });
+    </script>
 </body>
 </html>
