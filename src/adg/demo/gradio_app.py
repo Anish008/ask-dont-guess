@@ -42,7 +42,7 @@ manager = ConversationManager(
 )
 
 
-def process_query(query_text: str, session_id: str = "demo") -> tuple[str, str, str]:
+def process_query(query_text: str, session_id: str = "demo") -> tuple[str, str, str, str]:
     """Process a query through ADG.
 
     Args:
@@ -50,10 +50,10 @@ def process_query(query_text: str, session_id: str = "demo") -> tuple[str, str, 
         session_id: Session identifier
 
     Returns:
-        Tuple of (response, action_badge, decision_info)
+        Tuple of (answer_text, response, action_badge, decision_info)
     """
     if not query_text.strip():
-        return "Please enter a question.", "", ""
+        return "", "Please enter a question.", "", ""
 
     try:
         # Create query
@@ -69,12 +69,13 @@ def process_query(query_text: str, session_id: str = "demo") -> tuple[str, str, 
 
         # Format response based on action
         action = decision.action
+        answer_text = response_text  # Plain answer for the answer box
 
         if action == "ANSWER":
             formatted_response = f"**Answer:** {response_text}"
             action_badge = "✅ ANSWER"
         elif action == "ASK":
-            formatted_response = f"**Question:** {response_text}\n\n"
+            formatted_response = f"**Clarification needed:** {response_text}\n\n"
             if session.pending_clarification and session.pending_clarification.options:
                 formatted_response += "**Options:**\n"
                 for i, opt in enumerate(session.pending_clarification.options, 1):
@@ -93,11 +94,11 @@ def process_query(query_text: str, session_id: str = "demo") -> tuple[str, str, 
         for key, value in decision.confidence_scores.items():
             decision_info += f"- {key}: {value:.3f}\n"
 
-        return formatted_response, action_badge, decision_info
+        return answer_text, formatted_response, action_badge, decision_info
 
     except Exception as e:
         log.error("demo_error", error=str(e))
-        return f"Error: {e}", "❌ ERROR", ""
+        return "", f"Error: {e}", "❌ ERROR", ""
 
 
 def reset_session(session_id: str = "demo") -> str:
@@ -150,6 +151,12 @@ def create_demo() -> gr.Blocks:
                     lines=2,
                 )
 
+                answer_box = gr.Textbox(
+                    label="Answer",
+                    interactive=False,
+                    lines=3,
+                )
+
                 submit_btn = gr.Button("Ask", variant="primary")
                 reset_btn = gr.Button("Reset Session", variant="secondary")
 
@@ -175,7 +182,7 @@ def create_demo() -> gr.Blocks:
         submit_btn.click(
             fn=process_query,
             inputs=[query_input],
-            outputs=[response_output, action_badge, decision_info],
+            outputs=[answer_box, response_output, action_badge, decision_info],
         )
 
         reset_btn.click(
